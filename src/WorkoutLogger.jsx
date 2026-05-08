@@ -112,7 +112,7 @@ const WORKOUTS = {
 
 const PHASES = { SELECT: 0, LOG: 1, REVIEW: 2, EXPORT: 3 };
 
-const STORAGE = { DRAFT: "tl_draft", HISTORY: "tl_history" };
+const STORAGE = { DRAFT: "tl_draft", HISTORY: "tl_history", LAST: "tl_last_values" };
 
 // ─── COLORS ─────────────────────────────────────────────────────────────────
 
@@ -183,6 +183,9 @@ export default function WorkoutLogger() {
   const [customDefault, setCustomDefault] = useState("");
   const [customRest, setCustomRest] = useState("2-3 min");
 
+  // Last logged values (persisted across sessions)
+  const [lastValues, setLastValues] = useState({});
+
   // Copy feedback
   const [exportCopied, setExportCopied] = useState(false);
   const [historyCopied, setHistoryCopied] = useState(null);
@@ -200,6 +203,8 @@ export default function WorkoutLogger() {
     setHistory(h);
     const d = JSON.parse(localStorage.getItem(STORAGE.DRAFT) || "null");
     if (d) setSavedDraft(d);
+    const lv = JSON.parse(localStorage.getItem(STORAGE.LAST) || "{}");
+    setLastValues(lv);
   }, []);
 
   // ─── PERSIST DRAFT on every relevant state change ───────────────────────
@@ -256,9 +261,11 @@ export default function WorkoutLogger() {
     sessionIdRef.current = id;
     sessionStartRef.current = new Date().toISOString();
 
+    // Pre-fill with last logged value, fall back to program default
+    const lv = JSON.parse(localStorage.getItem(STORAGE.LAST) || "{}");
     const initial = {};
     WORKOUTS[key].sections.flatMap((s) => s.exercises).forEach((e) => {
-      initial[e.id] = e.defaultValue;
+      initial[e.id] = lv[e.id] || e.defaultValue;
     });
 
     setSelectedWorkout(key);
@@ -339,6 +346,17 @@ export default function WorkoutLogger() {
     setHistory(newHistory);
     localStorage.setItem(STORAGE.HISTORY, JSON.stringify(newHistory));
     localStorage.removeItem(STORAGE.DRAFT);
+
+    // Persist last logged values for all built-in exercises
+    const lv = JSON.parse(localStorage.getItem(STORAGE.LAST) || "{}");
+    getAllExercises(selectedWorkout, customExercises)
+      .filter((ex) => !ex.id.startsWith("custom_"))
+      .forEach((ex) => {
+        if (logs[ex.id] && logs[ex.id].trim() !== "") lv[ex.id] = logs[ex.id];
+      });
+    localStorage.setItem(STORAGE.LAST, JSON.stringify(lv));
+    setLastValues(lv);
+
     setExportText(text);
     setPhase(PHASES.EXPORT);
   }
@@ -852,6 +870,37 @@ export default function WorkoutLogger() {
             autoCorrect="off"
             spellCheck={false}
           />
+          {/* Show program default as hint when pre-filled from last session */}
+          {lastValues[ex.id] && lastValues[ex.id] !== ex.defaultValue && (
+            <div style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              marginTop: 8,
+            }}>
+              <span style={{
+                fontSize: 11,
+                color: C.textMuted,
+                fontFamily: "'JetBrains Mono', monospace",
+              }}>
+                ohjelma: {ex.defaultValue}
+              </span>
+              <button
+                style={{
+                  fontSize: 11,
+                  color: C.textMuted,
+                  background: "transparent",
+                  border: "none",
+                  cursor: "pointer",
+                  fontFamily: "'JetBrains Mono', monospace",
+                  padding: "2px 6px",
+                }}
+                onClick={() => updateLog(ex.id, ex.defaultValue)}
+              >
+                palauta
+              </button>
+            </div>
+          )}
 
           <div style={base.navRow}>
             <button
