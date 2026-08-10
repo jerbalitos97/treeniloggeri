@@ -4,7 +4,7 @@
     {
       "name": "treeniloggeri",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "preview", "--", "--port", "4173"],
+      "runtimeArgs": ["run", "start", "--", "--port", "4173"],
       "port": 4173
     }
   ]
